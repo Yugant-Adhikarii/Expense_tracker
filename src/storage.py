@@ -116,7 +116,9 @@ def _open_private(path):
     O_NOFOLLOW (where the system has it) refuses symbolic links, so a link
     planted at the temporary file's name cannot redirect the write elsewhere.
     """
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
+             | getattr(os, "O_NOFOLLOW", 0)    # not available on Windows
+             | getattr(os, "O_BINARY", 0))     # Windows only: stops double newline translation
     return os.fdopen(os.open(path, flags, 0o600), "w", encoding="utf-8")
 
 
