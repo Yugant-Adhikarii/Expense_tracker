@@ -7,6 +7,8 @@ Design reference: docs/design.md section 5.2 (safe save).
 import json
 import os
 
+from validation import MAX_AMOUNT_CENTS, parse_date
+
 DATA_VERSION = 1
 
 # Status values returned by load_data so main.py can tell the user what happened.
@@ -54,7 +56,11 @@ def _is_valid_structure(data):
             # bool is a subclass of int in Python, so reject it explicitly.
             if not isinstance(t.get(key), expected_type) or isinstance(t.get(key), bool):
                 return False
-        if t["type"] not in ("income", "expense") or t["amount_cents"] <= 0:
+        if t["type"] not in ("income", "expense"):
+            return False
+        if not 0 < t["amount_cents"] <= MAX_AMOUNT_CENTS:
+            return False
+        if parse_date(t["date"])[0] is None or t["category"].strip() == "":
             return False
         if t["id"] in seen_ids or t["id"] >= data["next_id"]:
             return False

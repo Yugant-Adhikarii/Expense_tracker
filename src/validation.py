@@ -6,7 +6,7 @@ Design reference: docs/design.md section 5.1.
 """
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 MAX_AMOUNT_CENTS = 1_000_000_000_00   # 1 billion; stops absurd or overflow-style values
 MAX_TEXT_LENGTH = 60                  # for category and description
@@ -51,11 +51,20 @@ def parse_date(text):
     return text, None
 
 
-def parse_text(text, field_name="Text"):
+def parse_date_or_today(text):
+    """Like parse_date, but an empty answer means today's date."""
+    if text.strip() == "":
+        return date.today().isoformat(), None
+    return parse_date(text)
+
+
+def parse_text(text, field_name="Text", allow_empty=False):
     """Clean a free-text field (category, description)."""
     # Remove control characters (tabs, escape codes, etc.) and extra spaces.
     cleaned = "".join(ch for ch in text if ch.isprintable()).strip()
     if cleaned == "":
+        if allow_empty:
+            return "", None
         return None, f"{field_name} is required."
     if len(cleaned) > MAX_TEXT_LENGTH:
         return None, f"{field_name} must be {MAX_TEXT_LENGTH} characters or fewer."
