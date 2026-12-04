@@ -106,6 +106,34 @@ builtins.input = orig
 check("R1 SQL-looking text kept as plain text", validation.parse_text("x'; DROP TABLE users;--")[0], "x'; DROP TABLE users;--")
 check("R10 no float arithmetic on money", validation.parse_amount("0.1")[0] + validation.parse_amount("0.2")[0], 30)
 
+# R14: a console that cannot show some characters must not crash the program
+import json, shutil, subprocess
+def run_with_encoding(src_dir, encoding):
+    """Run a copy of the program, next to Devanagari/accented sample data, with a limited output encoding."""
+    work = tempfile.mkdtemp(); os.makedirs(os.path.join(work, "data"))
+    shutil.copytree(src_dir, os.path.join(work, "src"), ignore=shutil.ignore_patterns("__pycache__"))
+    with open(os.path.join(work, "data", "transactions.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": 1, "next_id": 2, "budgets": {}, "transactions": [
+            {"id": 1, "date": "2026-12-01", "type": "expense", "amount_cents": 500,
+             "category": "Caf\u00e9", "description": "\u0928\u092e\u0938\u094d\u0924\u0947"}]}, f)
+    return subprocess.run([sys.executable, os.path.join(work, "src", "main.py")], input="2\n\n\n\n\n\n8\n",
+                          env=dict(os.environ, PYTHONIOENCODING=encoding), cwd=work, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
+for encoding in ("ascii", "cp1252"):
+    run = run_with_encoding(SRC, encoding)
+    check(f"R14 {encoding} output: exits cleanly", (run.returncode, "Traceback" in run.stderr), (0, False))
+    check(f"R14 {encoding} output: record still listed", "Goodbye." in run.stdout and "1 shown" in run.stdout, True)
+
+# R15: files saved by Windows editors (BOM marker, CRLF line endings) must still load
+good_file = json.dumps({"version": 1, "next_id": 2, "budgets": {}, "transactions": [json.loads(good_tx)]}, indent=2)
+def load_bytes(raw):
+    open(p, "wb").write(raw)
+    return storage.load_data(p)[1]
+check("R15 file with BOM loads", load_bytes(b"\xef\xbb\xbf" + good_file.encode()), storage.STATUS_OK)
+check("R15 file with CRLF line endings loads", load_bytes(good_file.replace("\n", "\r\n").encode()), storage.STATUS_OK)
+check("R15 BOM + CRLF loads", load_bytes(b"\xef\xbb\xbf" + good_file.replace("\n", "\r\n").encode()), storage.STATUS_OK)
+check("R15 UTF-16 file rejected cleanly", load_bytes(good_file.encode("utf-16")), C)
+
 # R11/R12: static scan of the source code
 src_files = [f for f in os.listdir(SRC) if f.endswith(".py")]
 text = {f: open(os.path.join(SRC, f)).read() for f in src_files}

@@ -86,7 +86,7 @@ def load_data(path):
         if os.path.getsize(path) > MAX_FILE_BYTES:
             data = None                      # refuse to read an absurdly large file into memory
         else:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, "r", encoding="utf-8-sig") as f:   # utf-8-sig also accepts the BOM that Windows Notepad adds
                 data = json.load(f)
     except (OSError, ValueError, RecursionError):
         # ValueError covers bad JSON, bad UTF-8 and over-long numbers;

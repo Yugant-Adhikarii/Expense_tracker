@@ -31,6 +31,8 @@ Weakness numbers (CWE) are from MITRE's Common Weakness Enumeration.
 | R11 | Code injection and unsafe functions (CWE-502, CWE-22) | `eval`, `exec`, `pickle`, shell commands, or user-supplied file paths | Arbitrary code run or arbitrary file access | None of these are used. Data is plain JSON. The data file path is a fixed constant in `main.py`, never typed by the user. Free text is stored as text and never interpreted, so SQL-like or script-like text is harmless | `check_security.py` (source scan) |
 | R12 | Third-party dependency risk | Vulnerable or malicious package | Supply-chain compromise | No third-party packages. Only the Python standard library is imported | `check_security.py` (import scan) |
 | R13 | Oversized input | Pasting megabytes into a prompt | Slowness or memory use | Each line read is cut to 200 characters; text fields are limited to 60 characters | SEC-2, `check_security.py` |
+| R14 | Display cannot show some characters | Redirected output, older Windows code pages, or text in another script (for example Nepali) | Program crashes with `UnicodeEncodeError` | `main.make_console_safe()` makes characters the display cannot show appear as `?` instead of raising an error | `check_security.py` |
+| R15 | Editors on Windows change the file format | Notepad adds a hidden BOM marker or CRLF line endings when the data file is edited by hand | A valid file is rejected as corrupt | The file is read as `utf-8-sig`, which accepts a BOM; CRLF is accepted. Files in other encodings (for example UTF-16) are rejected cleanly | `check_security.py` |
 
 ## 3. Vulnerabilities I found in my own code during this review
 I tested the first version of `storage.py` against hostile files before writing the mitigations above. It had four real weaknesses, all now fixed:
@@ -42,7 +44,14 @@ I tested the first version of `storage.py` against hostile files before writing 
 | V3 | Saved data file was world-readable | Mode `0o644` after saving | File created with mode 600 via `os.open(..., 0o600)` |
 | V4 | A symbolic link at `transactions.json.tmp` was followed, so a different file was overwritten with the program's JSON | Planted link to `victim.txt`; after a save, `victim.txt` contained the JSON | Remove stale temp name first; open with `O_EXCL` and `O_NOFOLLOW` |
 
-These are also defects for the testing log: add them to `docs/testing.md` section 7 as defects 2 to 5 (found by security review, retested with `tests/check_security.py`).
+A Windows-compatibility review (simulated on Linux; not run on a real Windows machine) found two more:
+
+| # | Finding | Proof (before the fix) | Fix |
+|---|---|---|---|
+| V5 | The program crashed if the display could not show a character | With output encoding `ascii` or `cp1252` and a Nepali description in the data file: `UnicodeEncodeError` | `make_console_safe()` in `main.py` shows unsupported characters as `?` |
+| V6 | A data file saved by older Windows Notepad (which adds a BOM marker) was rejected as corrupt | A valid file with a BOM loaded as `corrupt` | File read with `utf-8-sig` |
+
+These are also defects for the testing log: add them to `docs/testing.md` section 7 as defects 2 to 7 (found by security and Windows review, retested with `tests/check_security.py`).
 
 ## 4. Secure coding practices used
 - **Validate first, then store.** No unchecked value reaches the list or the file; one module (`validation.py`) does all the checking so there is one place to review.
@@ -78,7 +87,7 @@ Run these yourself and save a screenshot of each result in `tests/evidence/` (fo
 | SEC-6 | R6 | In a terminal run `python3 -c "print('['*100000+']'*100000)" > data/transactions.json`, then start the program | Warning that the file could not be read; program starts empty; `data/transactions.json.corrupt` exists; no traceback | | |
 
 ## 7. Automated evidence
-`python3 tests/check_security.py` runs 40 checks covering R1 to R8 and R10 to R13: hostile files, tampered values, permissions, planted link, failed save and rollback, escape sequences, input limits, and a scan of the source code. It prints `FAILURES: 0` when everything passes.
+`python3 tests/check_security.py` runs 48 checks covering R1 to R8 and R10 to R15: hostile files, tampered values, permissions, planted link, failed save and rollback, escape sequences, input limits, and a scan of the source code. It prints `FAILURES: 0` when everything passes.
 
 ## 8. Evaluation
 The biggest lesson was that the first working version of the storage code looked safe but was not: three of the four weaknesses were found only by deliberately attacking it. Writing the hostile cases first, then fixing the code until they passed, is the pattern I would repeat. The mitigations are proportionate to a single-user local program; the largest remaining gap is encryption at rest, which I chose not to add because correct key handling would take more effort and add more risk than the data in this project justifies.

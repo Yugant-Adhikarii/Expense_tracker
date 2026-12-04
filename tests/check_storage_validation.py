@@ -52,5 +52,7 @@ for name, obj in bad_cases.items():
 # binary garbage
 open(p,"wb").write(b"\xff\xfe\x00bad"); check("binary garbage", s.load_data(p)[1], s.STATUS_CORRUPT)
 # unwritable location
-check("save to bad path", s.save_data("/proc/nope/t.json", data), False)
+# A folder cannot be created inside a regular file, on any operating system.
+blocker = os.path.join(d, "a_file.txt"); open(blocker, "w").close()
+check("save to bad path", s.save_data(os.path.join(blocker, "sub", "t.json"), data), False)
 print("\nFAILURES:", fails)

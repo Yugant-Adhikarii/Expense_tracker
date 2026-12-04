@@ -6,6 +6,7 @@ Design reference: docs/design.md section 3.1.
 
 import copy
 import os
+import sys
 
 import reports
 import transactions
@@ -237,7 +238,22 @@ def set_budget_flow(data):
         print(message)
 
 
+def make_console_safe():
+    """Stop odd characters from crashing the program.
+
+    Some consoles (for example older Windows code pages, or redirected output)
+    cannot display every character. By default Python then raises an error;
+    here unsupported characters are shown as '?' instead. Works on any OS.
+    """
+    for stream in (sys.stdout, sys.stderr, sys.stdin):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass            # stream cannot be reconfigured (for example, replaced by a test)
+
+
 def main():
+    make_console_safe()
     data, status = load_data(DATA_PATH)
     if status == STATUS_MISSING:
         print("No data file found. Starting with an empty record.")

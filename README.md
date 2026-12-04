@@ -12,7 +12,7 @@ From the project folder:
 ```
 python3 src/main.py
 ```
-(On Windows use `python src\main.py`.) Your data is saved automatically to
+On Windows use `python src\main.py` (or `py src\main.py`) in Command Prompt or PowerShell; use `python` instead of `python3` in every command below. Characters your console cannot display appear as `?`. Your data is saved automatically to
 `data/transactions.json`, which is created on first use.
 
 ## What it does
