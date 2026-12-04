@@ -134,7 +134,8 @@ def save_data(path, data):
             os.makedirs(folder, exist_ok=True)
 
         if os.path.lexists(temp_path):
-            os.remove(temp_path)             # stale file from a crash, or a planted link (removes the link, not its target)
+            # Stale file from a crash, or a planted link. remove() deletes the link itself, not its target.
+            os.remove(temp_path)
 
         with _open_private(temp_path) as f:
             json.dump(data, f, indent=2)

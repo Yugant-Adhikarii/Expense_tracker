@@ -1,6 +1,6 @@
 # Automated security checks. Run: python3 tests/check_security.py
 # Evidence for docs/security.md. Each check names the risk ID (R1, R2, ...) it supports.
-import ast, builtins, io, json, os, re, sys, tempfile, contextlib
+import ast, builtins, io, os, re, sys, tempfile, contextlib
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 sys.path.insert(0, SRC)
 import storage, validation, reports
@@ -64,7 +64,7 @@ check("R4 no temp file left after failure", os.path.lexists(p + ".tmp"), False)
 
 orig = builtins.input
 # R5: when saving fails, the in-memory data is rolled back so screen and file agree
-import copy, main
+import main
 def scripted(*answers):
     it = iter(answers)
     return lambda prompt="": next(it)

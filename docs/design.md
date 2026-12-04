@@ -182,7 +182,55 @@ and no floating-point rounding can affect it.
 | S2 Budgets | `check_budgets`, `budgets` in file |
 | S3 Search/filter | `filter_transactions` |
 
-All Must requirements are covered, so the Phase 1 gate is passed.
+All Must requirements are covered, so the Phase 1 gate is passed. C1 (CSV export) and C2 (sorting) were not built: they are Could items, and features were frozen on 3 Jan so that testing and security work could be finished properly. Results are always sorted by date, which covers the most useful part of C2.
 
 ## 7. Evaluation
-*(to complete in Phase 5: what worked, limitations, what I would change)*
+*(Draft written during development. Read it, check every claim against your own testing, and rewrite it in your own words before submitting.)*
+
+### 7.1 Against the requirements
+| Requirement | Met? | Evidence |
+|---|---|---|
+| M1-M7 (add, view, edit, delete, save/load, validation, monthly summary) | Yes | Test cases TC01-TC43 in `docs/testing.md` |
+| S1-S3 (category spending, budgets with warnings, search/filter) | Yes | TC19-TC24, TC40, TC44-TC49 |
+| C1-C2 (CSV export, sorting) | Not built | Out of the time budget; see section 6 |
+
+### 7.2 What worked well
+- **Splitting the program into five modules** made each part small enough to test on its own. Most logic can be checked without typing into the menu, which is why the automated checks were quick to write.
+- **Integer cents for money** removed a whole class of rounding bugs. The budget thresholds (exactly 80% and 100%) can be tested exactly.
+- **Putting all input checks in one module** meant that defects found there (for example, Unicode digits being accepted) were fixed in one place and covered every input path.
+- **Writing hostile test cases before the security fixes** found four real weaknesses in the first version of the storage code (see `docs/security.md` section 3).
+
+### 7.3 Measured limits
+I measured the program with 50,000 generated transactions (a data file of 8.7 MB):
+
+| Operation | Time |
+|---|---|
+| Save the file | about 350 ms |
+| Load the file | about 350 ms |
+| Filter by category, date range and keyword | about 8 ms |
+| Monthly summary | about 7 ms |
+| Find one record by ID (worst case, last record) | about 4 ms |
+
+A person adding five transactions a day would need around 27 years to reach 50,000, so the list-of-dictionaries design with a linear search is more than adequate. The 10 MB file-size cap corresponds to roughly 57,000 records. The slowest part is that **every change rewrites the whole file**; at this size that is a third of a second, which would start to be noticeable beyond about 100,000 records.
+
+### 7.4 Limitations
+- Command-line interface only. This is a deliberate trade-off: a GUI is optional in the brief and the time went into testing and security instead.
+- One currency, no currency symbol, and one budget amount that applies to every month (no per-month budgets).
+- No undo. Delete and edit ask for confirmation, but a confirmed change cannot be reversed.
+- A typing mistake in a category (for example "Fod") creates a new category; there is no list to pick from.
+- A budget that is exactly 100% used is shown as "warning", not "at limit"; only spending above the budget is shown as "OVER".
+- Future dates are accepted. This is reasonable for planned expenses, but it is not checked.
+- Data is not encrypted and there is no login (see `docs/security.md` section 5).
+
+### 7.5 Alternatives I would reconsider
+| Choice | Alternative | When the alternative would be better |
+|---|---|---|
+| JSON file | SQLite database | If the data grew beyond tens of thousands of records, or several programs needed it at once. A database would also remove the "rewrite the whole file" cost |
+| List of dictionaries | Dictionary keyed by ID, or classes | A dictionary gives instant lookup by ID. Classes would add structure and let the code rely on field names rather than text keys |
+| Command line | Tkinter or web interface | If the users were not comfortable with a terminal |
+
+### 7.6 What I would do next
+1. Add dated backups before each save, which would also make deletes recoverable.
+2. Add CSV export (C1).
+3. Let the user choose a category from a list to prevent typing mistakes.
+4. Add a start-up password and encryption of the data file.
