@@ -10,6 +10,7 @@ import os
 from validation import MAX_AMOUNT_CENTS, parse_date
 
 DATA_VERSION = 1
+MAX_FILE_BYTES = 10 * 1024 * 1024   # 10 MB: far more than a personal tracker needs (~50,000 records)
 
 # Status values returned by load_data so main.py can tell the user what happened.
 STATUS_OK = "ok"
@@ -82,9 +83,14 @@ def load_data(path):
         return new_data(), STATUS_MISSING
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):  # ValueError covers json.JSONDecodeError and bad UTF-8
+        if os.path.getsize(path) > MAX_FILE_BYTES:
+            data = None                      # refuse to read an absurdly large file into memory
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except (OSError, ValueError, RecursionError):
+        # ValueError covers bad JSON, bad UTF-8 and over-long numbers;
+        # RecursionError covers a file nested thousands of levels deep.
         data = None
 
     if data is None or not _is_valid_structure(data):
@@ -103,12 +109,23 @@ def _keep_corrupt_copy(path):
         pass  # If even this fails, the program still starts with empty data.
 
 
+def _open_private(path):
+    """Create a NEW file readable and writable by the owner only (mode 600).
+
+    O_EXCL makes the call fail if anything already exists at that path, and
+    O_NOFOLLOW (where the system has it) refuses symbolic links, so a link
+    planted at the temporary file's name cannot redirect the write elsewhere.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    return os.fdopen(os.open(path, flags, 0o600), "w", encoding="utf-8")
+
+
 def save_data(path, data):
     """Save data to path safely. Returns True on success, False on failure.
 
     The data is written to a temporary file first and then swapped in with
     os.replace(), which is atomic. If the program crashes mid-write, the
-    original file is still intact.
+    original file is still intact. The file is created with owner-only permissions.
     """
     temp_path = path + ".tmp"
     try:
@@ -116,7 +133,10 @@ def save_data(path, data):
         if folder:
             os.makedirs(folder, exist_ok=True)
 
-        with open(temp_path, "w", encoding="utf-8") as f:
+        if os.path.lexists(temp_path):
+            os.remove(temp_path)             # stale file from a crash, or a planted link (removes the link, not its target)
+
+        with _open_private(temp_path) as f:
             json.dump(data, f, indent=2)
             f.flush()
             os.fsync(f.fileno())  # make sure bytes reach the disk before the swap
@@ -126,7 +146,7 @@ def save_data(path, data):
     except (OSError, TypeError, ValueError):
         # Clean up the temp file; the data in memory is unchanged.
         try:
-            if os.path.exists(temp_path):
+            if os.path.lexists(temp_path):
                 os.remove(temp_path)
         except OSError:
             pass
