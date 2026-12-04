@@ -35,6 +35,41 @@ def find_by_id(data, transaction_id):
     return None
 
 
+def edit_transaction(data, transaction_id, date=None, type_=None, amount_cents=None,
+                     category=None, description=None):
+    """Change the given fields of one transaction; None means 'leave as it is'.
+
+    Returns the updated transaction, or None if the id does not exist.
+    The id never changes. Inputs must already be validated.
+    """
+    transaction = find_by_id(data, transaction_id)
+    if transaction is None:
+        return None
+    if date is not None:
+        transaction["date"] = date
+    if type_ is not None:
+        transaction["type"] = type_
+    if amount_cents is not None:
+        transaction["amount_cents"] = amount_cents
+    if category is not None:
+        transaction["category"] = normalise_category(category)
+    if description is not None:
+        transaction["description"] = description
+    return transaction
+
+
+def delete_transaction(data, transaction_id):
+    """Remove one transaction. Returns the removed record, or None if the id does not exist.
+
+    next_id is deliberately left alone, so an id is never reused for a different record.
+    """
+    transaction = find_by_id(data, transaction_id)
+    if transaction is None:
+        return None
+    data["transactions"].remove(transaction)
+    return transaction
+
+
 def filter_transactions(transactions, category=None, type_=None,
                         date_from=None, date_to=None, keyword=None):
     """Return matching transactions sorted by date, then id.

@@ -102,6 +102,84 @@ def view_flow(data):
     print(reports.format_table(found))
 
 
+def pick_transaction(data, action):
+    """Ask for an ID and return that transaction, or None (cancelled / not found)."""
+    print(f"\n{action} transaction (type 'c' to cancel; use option 2 to look up the ID)")
+    transaction_id = validation.ask("Transaction ID: ", validation.parse_id)
+    if transaction_id is None:
+        print("Cancelled.")
+        return None
+    transaction = transactions.find_by_id(data, transaction_id)
+    if transaction is None:
+        print(f"No transaction with ID {transaction_id}.")
+        return None
+    print(reports.format_table([transaction]))
+    return transaction
+
+
+def edit_flow(data):
+    """Menu option 3: change fields of one transaction. Enter keeps the current value."""
+    transaction = pick_transaction(data, "Edit")
+    if transaction is None:
+        return
+    print("Press Enter to keep the current value.")
+
+    date = validation.ask(f"Date [{transaction['date']}]: ", optional(validation.parse_date))
+    if date is None:
+        return print("Cancelled.")
+    type_key = validation.ask(f"Type [{transaction['type']}] (1 = income, 2 = expense): ",
+                              optional(validation.parse_choice, ["1", "2"]))
+    if type_key is None:
+        return print("Cancelled.")
+    amount = validation.ask(f"Amount [{reports.format_money(transaction['amount_cents'])}]: ",
+                            optional(validation.parse_amount))
+    if amount is None:
+        return print("Cancelled.")
+    category = validation.ask(f"Category [{transaction['category']}]: ",
+                              optional(validation.parse_text, "Category"))
+    if category is None:
+        return print("Cancelled.")
+    description = validation.ask(f"Description [{transaction['description']}] ('-' clears it): ",
+                                 optional(validation.parse_text, "Description"))
+    if description is None:
+        return print("Cancelled.")
+    if description == "-":
+        description = ""            # explicit request to empty the description
+    elif description == "":
+        description = None          # blank = keep
+
+    changes = {"date": date or None, "type_": TYPE_NAMES.get(type_key),
+               "amount_cents": amount or None, "category": category or None,
+               "description": description}
+    if all(value is None for value in changes.values()):
+        return print("Nothing was changed.")
+
+    confirm = validation.ask("Save these changes? (y/n): ", validation.parse_yes_no)
+    if not confirm:                 # False (n) or None (cancelled)
+        return print("Cancelled. Nothing was changed.")
+
+    snapshot = copy.deepcopy(data)
+    updated = transactions.edit_transaction(data, transaction["id"], **changes)
+    if save_or_rollback(data, snapshot):
+        print("Updated:")
+        print(reports.format_table([updated]))
+
+
+def delete_flow(data):
+    """Menu option 4: delete one transaction after confirmation."""
+    transaction = pick_transaction(data, "Delete")
+    if transaction is None:
+        return
+    confirm = validation.ask("Delete this transaction permanently? (y/n): ", validation.parse_yes_no)
+    if not confirm:
+        return print("Cancelled. Nothing was deleted.")
+
+    snapshot = copy.deepcopy(data)
+    transactions.delete_transaction(data, transaction["id"])
+    if save_or_rollback(data, snapshot):
+        print(f"Deleted transaction #{transaction['id']}.")
+
+
 def main():
     data, status = load_data(DATA_PATH)
     if status == STATUS_MISSING:
@@ -122,10 +200,14 @@ def main():
             add_flow(data)
         elif choice == "2":
             view_flow(data)
+        elif choice == "3":
+            edit_flow(data)
+        elif choice == "4":
+            delete_flow(data)
         elif choice == "8":
             break
         else:
-            print("This option is not built yet.")   # steps 11-13 of the roadmap
+            print("This option is not built yet.")   # steps 12-13 of the roadmap
 
     print("Goodbye. All changes were saved as you made them.")
 

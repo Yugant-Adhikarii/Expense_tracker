@@ -71,6 +71,24 @@ def parse_text(text, field_name="Text", allow_empty=False):
     return cleaned, None
 
 
+def parse_id(text):
+    """A transaction id: a positive whole number (ASCII digits only)."""
+    text = text.strip()
+    if not re.match(r"^[0-9]{1,9}$", text) or int(text) == 0:
+        return None, "Enter the ID number shown in the table, for example 3."
+    return int(text), None
+
+
+def parse_yes_no(text):
+    """Return True for y/yes, False for n/no (so ask() needs 'is None' to detect cancel)."""
+    answer = text.strip().lower()
+    if answer in ("y", "yes"):
+        return True, None
+    if answer in ("n", "no"):
+        return False, None
+    return None, "Please answer y or n."
+
+
 def parse_choice(text, valid_options):
     """Check that text is one of valid_options (a list of strings)."""
     text = text.strip()

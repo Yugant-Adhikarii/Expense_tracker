@@ -23,10 +23,11 @@ Data is saved to `data/transactions.json` (created automatically on first run).
 | `tests/` | Evidence of testing (screenshots, logs) |
 
 ## Status
-Phase 1 complete. Phase 2 in progress: steps 8-10 done (storage, add, view/search/filter).
+Phase 1 complete. Phase 2 in progress: steps 8-11 done (storage, add, view/search/filter, edit, delete).
 
 ## Automated checks
 ```
 python3 tests/check_storage_validation.py
 python3 tests/check_transactions.py
+python3 tests/check_edit_delete.py
 ```
