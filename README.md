@@ -23,7 +23,7 @@ Data is saved to `data/transactions.json` (created automatically on first run).
 | `tests/` | Evidence of testing (screenshots, logs) |
 
 ## Status
-Phase 1 complete. Phase 2 (build) complete: all Must and Should features work. Phase 3 (testing) next.
+Phase 1 and 2 complete. Phase 3 (testing): test plan written (49 cases); manual run in progress.
 
 ## Automated checks
 ```
@@ -31,4 +31,5 @@ python3 tests/check_storage_validation.py
 python3 tests/check_transactions.py
 python3 tests/check_edit_delete.py
 python3 tests/check_reports.py
+python3 tests/run_test_plan.py   # replays the 49 cases in docs/testing.md
 ```
