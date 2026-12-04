@@ -1,0 +1,98 @@
+"""Validation module: all input checking lives here.
+
+Parsing functions return (value, error_message). Exactly one of the two is
+None, so callers can do:  value, error = parse_amount(text)
+Design reference: docs/design.md section 5.1.
+"""
+
+import re
+from datetime import datetime
+
+MAX_AMOUNT_CENTS = 1_000_000_000_00   # 1 billion; stops absurd or overflow-style values
+MAX_TEXT_LENGTH = 60                  # for category and description
+MAX_INPUT_LENGTH = 200                # hard limit on any raw line read from the user
+
+# ASCII digits only ([0-9], not \d, which also matches other scripts' digits).
+# Whole number, optionally followed by a dot and 1 or 2 digits. No signs, letters or spaces.
+_AMOUNT_PATTERN = re.compile(r"^[0-9]{1,12}(\.[0-9]{1,2})?$")
+
+
+def parse_amount(text):
+    """Convert text such as '12.5' into integer cents (1250)."""
+    text = text.strip()
+    if text == "":
+        return None, "Amount is required."
+    if not _AMOUNT_PATTERN.match(text):
+        return None, "Use a positive number like 12 or 12.50."
+
+    whole, _, fraction = text.partition(".")
+    fraction = fraction.ljust(2, "0")          # "5" -> "50"
+    cents = int(whole) * 100 + int(fraction)
+
+    if cents == 0:
+        return None, "Amount must be above 0."
+    if cents > MAX_AMOUNT_CENTS:
+        return None, "Amount is too large."
+    return cents, None
+
+
+def parse_date(text):
+    """Accept a real calendar date in YYYY-MM-DD format; return it as text."""
+    text = text.strip()
+    if text == "":
+        return None, "Date is required."
+    # Check the shape first: strptime alone accepts forms like 2026-1-5.
+    if not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", text):
+        return None, "Use the format YYYY-MM-DD, for example 2026-12-31."
+    try:
+        datetime.strptime(text, "%Y-%m-%d")    # rejects 2026-02-30 etc.
+    except ValueError:
+        return None, "That date does not exist."
+    return text, None
+
+
+def parse_text(text, field_name="Text"):
+    """Clean a free-text field (category, description)."""
+    # Remove control characters (tabs, escape codes, etc.) and extra spaces.
+    cleaned = "".join(ch for ch in text if ch.isprintable()).strip()
+    if cleaned == "":
+        return None, f"{field_name} is required."
+    if len(cleaned) > MAX_TEXT_LENGTH:
+        return None, f"{field_name} must be {MAX_TEXT_LENGTH} characters or fewer."
+    return cleaned, None
+
+
+def parse_choice(text, valid_options):
+    """Check that text is one of valid_options (a list of strings)."""
+    text = text.strip()
+    if text in valid_options:
+        return text, None
+    return None, "Please choose one of: " + ", ".join(valid_options) + "."
+
+
+def read_line(prompt):
+    """Read one line from the user, trimmed to a safe length.
+
+    Returns None if input has ended (Ctrl+D) or the user pressed Ctrl+C, so
+    the caller can exit cleanly instead of crashing with a traceback.
+    """
+    try:
+        return input(prompt)[:MAX_INPUT_LENGTH]
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
+
+
+def ask(prompt, parser, *args):
+    """Keep asking until the parser accepts the input. Returns None if input ends.
+
+    Typing 'c' cancels the current entry and also returns None.
+    """
+    while True:
+        raw = read_line(prompt)
+        if raw is None or raw.strip().lower() == "c":
+            return None
+        value, error = parser(raw, *args)
+        if error is None:
+            return value
+        print("  Invalid input:", error, "(type 'c' to cancel)")

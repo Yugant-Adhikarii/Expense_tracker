@@ -23,4 +23,4 @@ Data is saved to `data/transactions.json` (created automatically on first run).
 | `tests/` | Evidence of testing (screenshots, logs) |
 
 ## Status
-Phase 1 (requirements and design) complete. Phase 2 (build) next.
+Phase 1 complete. Phase 2 in progress: step 8 (storage + validation) done.
