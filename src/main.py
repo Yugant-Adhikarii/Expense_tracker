@@ -180,6 +180,63 @@ def delete_flow(data):
         print(f"Deleted transaction #{transaction['id']}.")
 
 
+def ask_month():
+    """Ask which month to report on. Returns 'YYYY-MM' or None if cancelled."""
+    month = validation.ask("Month YYYY-MM (Enter = this month): ", validation.parse_month_or_current)
+    if month is None:
+        print("Cancelled.")
+    return month
+
+
+def summary_flow(data):
+    """Menu option 5: income, expenses and balance for one month."""
+    print("\nMonthly summary (type 'c' to cancel)")
+    month = ask_month()
+    if month:
+        print()
+        print(reports.format_summary(reports.monthly_summary(data["transactions"], month)))
+
+
+def budget_check_flow(data):
+    """Menu option 6: spending per category compared with budgets."""
+    print("\nCategory spending and budget check (type 'c' to cancel)")
+    month = ask_month()
+    if month:
+        summary = reports.monthly_summary(data["transactions"], month)
+        rows = reports.check_budgets(summary["by_category"], data["budgets"])
+        print()
+        print(reports.format_budget_report(rows, month))
+
+
+def set_budget_flow(data):
+    """Menu option 7: set, change or remove the monthly budget for a category."""
+    print("\nSet category budget (type 'c' to cancel)")
+    if data["budgets"]:
+        print("Current monthly budgets:")
+        for name, cents in sorted(data["budgets"].items()):
+            print(f"  {name:<20} {reports.format_money(cents):>12}")
+    category = validation.ask("Category: ", validation.parse_text, "Category")
+    if category is None:
+        return print("Cancelled.")
+    category = transactions.normalise_category(category)
+    amount = validation.ask("Monthly budget (e.g. 300 or 300.50, 'r' to remove): ",
+                            validation.parse_budget_amount)
+    if amount is None:
+        return print("Cancelled.")
+
+    snapshot = copy.deepcopy(data)
+    if amount == "remove":
+        if category not in data["budgets"]:
+            return print(f"{category} has no budget to remove.")
+        del data["budgets"][category]
+        message = f"Removed the budget for {category}."
+    else:
+        data["budgets"][category] = amount
+        message = f"Budget for {category} is now {reports.format_money(amount)} per month."
+    if save_or_rollback(data, snapshot):
+        print(message)
+
+
 def main():
     data, status = load_data(DATA_PATH)
     if status == STATUS_MISSING:
@@ -204,10 +261,14 @@ def main():
             edit_flow(data)
         elif choice == "4":
             delete_flow(data)
+        elif choice == "5":
+            summary_flow(data)
+        elif choice == "6":
+            budget_check_flow(data)
+        elif choice == "7":
+            set_budget_flow(data)
         elif choice == "8":
             break
-        else:
-            print("This option is not built yet.")   # steps 12-13 of the roadmap
 
     print("Goodbye. All changes were saved as you made them.")
 

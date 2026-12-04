@@ -58,6 +58,27 @@ def parse_date_or_today(text):
     return parse_date(text)
 
 
+def parse_month_or_current(text):
+    """Accept YYYY-MM and return it as text; an empty answer means the current month."""
+    text = text.strip()
+    if text == "":
+        return date.today().strftime("%Y-%m"), None
+    if not re.match(r"^[0-9]{4}-[0-9]{2}$", text):
+        return None, "Use the format YYYY-MM, for example 2026-12."
+    try:
+        datetime.strptime(text + "-01", "%Y-%m-%d")    # rejects month 13, 00
+    except ValueError:
+        return None, "That month does not exist."
+    return text, None
+
+
+def parse_budget_amount(text):
+    """An amount like parse_amount, or the letter r meaning 'remove this budget'."""
+    if text.strip().lower() == "r":
+        return "remove", None
+    return parse_amount(text)
+
+
 def parse_text(text, field_name="Text", allow_empty=False):
     """Clean a free-text field (category, description)."""
     # Remove control characters (tabs, escape codes, etc.) and extra spaces.

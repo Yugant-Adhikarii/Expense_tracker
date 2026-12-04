@@ -43,7 +43,8 @@ def _is_valid_structure(data):
         return False
 
     for category, limit in data["budgets"].items():
-        if not isinstance(category, str) or not isinstance(limit, int) or limit < 0:
+        if not isinstance(category, str) or not isinstance(limit, int) \
+                or isinstance(limit, bool) or not 0 < limit <= MAX_AMOUNT_CENTS:
             return False
 
     required = {"id": int, "date": str, "type": str,

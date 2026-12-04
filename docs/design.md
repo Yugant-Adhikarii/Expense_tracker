@@ -147,10 +147,10 @@ FUNCTION save_data(path, data):
 
 ### 5.3 `monthly_summary` and `check_budgets` (covers M7, S1, S2)
 ```
-FUNCTION monthly_summary(transactions, year, month):
+FUNCTION monthly_summary(transactions, month):      # month is text 'YYYY-MM' (see note below)
     income = 0; expense = 0; by_category = empty map
     FOR each t IN transactions:
-        IF year and month of t.date match:
+        IF first 7 characters of t.date == month:
             IF t.type == "income":  income += t.amount_cents
             ELSE:                   expense += t.amount_cents
                                     by_category[t.category] += t.amount_cents
@@ -162,6 +162,12 @@ FUNCTION check_budgets(by_category, budgets):
         IF spent > limit:        print "OVER budget by " + format_money(spent - limit)
         ELSE IF spent >= 0.8 * limit:  print "Warning: 80% of budget used"
 ```
+
+**Implementation note (differences from this pseudocode).** `monthly_summary` takes the month
+as one `YYYY-MM` text value instead of separate year and month numbers: dates are already stored as
+`YYYY-MM-DD`, so comparing the first 7 characters is simpler and cannot mismatch. `check_budgets` uses
+whole-number maths (`spent * 100 >= limit * 80`) instead of `0.8 * limit`, so the 80% boundary is exact
+and no floating-point rounding can affect it.
 
 ## 6. Review against requirements
 | Requirement | Covered by |
